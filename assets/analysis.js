@@ -278,6 +278,7 @@
       const current=jobs.length>0&&quoteFresh&&historyFresh;const partial=jobs.length>0&&!current&&(quoteFresh||historyFresh);const freshness=jobs.length===0?'Caché vigente':current?'Actualizado':partial?'Actualización parcial':'Datos guardados';setText('freshChip',freshness);$('freshChip').className=`chip ${current?'good':'warn'}`;setText('sourceChip',state.rows.length?`${state.rows.length} cierres`:'Sin histórico');
       if(partial)showMessage('Solo una parte de las fuentes se actualizó. Revisa el desglose de cotización e histórico antes de usar los datos como actuales.','warn');else if(!current&&jobs.length>0)showMessage('No se pudo verificar una cotización y un histórico actualizados. Se conservan los últimos datos guardados.','warn');
       if(state.rows.length>0&&state.rows.length<90)source('Modelo de probabilidad','Historial insuficiente',`Hay ${state.rows.length} sesiones; se requieren al menos 90 para calcular probabilidades históricas.`);
+      if(state.rows.length>0&&state.rows.length<90)renderAll();
     }catch(e){source('Twelve Data','Error',e.message);showMessage(`No fue posible completar la actualización: ${e.message}. Se mantienen los datos guardados.`,'warn');renderAll()}
     finally{$('loadingBar').style.display='none';$('refreshBtn').disabled=false}
   }
