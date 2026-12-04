@@ -8,18 +8,18 @@ const html=readFileSync(join(root,"index.html"),"utf8");
 const analysis=readFileSync(join(root,"assets/analysis.js"),"utf8");
 
 let inlineCount=0;
-for(const match of html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)){
+for(const match of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){
   const attrs=match[1]||"",code=match[2]||"";
-  if(!code.trim()||/type\\s*=\\s*["'](?:application\\/(?:ld\\+)?json|text\\/template)["']/i.test(attrs))continue;
+  if(!code.trim()||/type\s*=\s*["'](?:application\/(?:ld\+)?json|text\/template)["']/i.test(attrs))continue;
   inlineCount++;
   const check=spawnSync(process.execPath,["--check"],{input:code,encoding:"utf8"});
-  assert.equal(check.status,0,"Inline script "+inlineCount+" has a syntax error:\\n"+check.stderr);
+  assert.equal(check.status,0,"Inline script "+inlineCount+" has a syntax error:\n"+check.stderr);
 }
 assert.ok(inlineCount>0,"No inline scripts were checked");
 
 for(const file of readdirSync(join(root,"assets")).filter(x=>x.endsWith(".js"))){
   const check=spawnSync(process.execPath,["--check",join(root,"assets",file)],{encoding:"utf8"});
-  assert.equal(check.status,0,file+" has a syntax error:\\n"+check.stderr);
+  assert.equal(check.status,0,file+" has a syntax error:\n"+check.stderr);
 }
 
 assert.ok(html.includes("/api/market-search"),"Frontend must use authenticated provider search");
