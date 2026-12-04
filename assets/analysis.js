@@ -263,18 +263,21 @@
       if(!jobs.length){source('Twelve Data','Caché vigente','No fue necesario gastar créditos; los datos todavía están dentro de su ventana de actualización.');setText('freshChip','Caché vigente');$('freshChip').className='chip good'}
       const results=await Promise.allSettled(jobs.map(x=>x[1]));
       const next={symbol:SYMBOL,quote:state.quote,profile:state.profile,rows:state.rows,quoteAt:cached?.quoteAt||0,profileAt:cached?.profileAt||0,historyAt:cached?.historyAt||0,version:VERSION};
+      let quoteFresh=!!state.quote&&!needQuote;
+      let historyFresh=state.rows.length>0&&!needHistory;
       results.forEach((r,i)=>{
         const kind=jobs[i][0];
         if(r.status==='fulfilled'){
-          if(kind==='quote'){state.quote=r.value;next.quote=r.value;next.quoteAt=Date.now();source('Twelve Data · quote','OK',`Cotización ${r.value.datetime||'más reciente disponible'}.`)}
+          if(kind==='quote'){const qPrice=Number(r.value?.close??r.value?.price);if(Number.isFinite(qPrice)&&qPrice>0){state.quote=r.value;next.quote=r.value;next.quoteAt=Date.now();quoteFresh=true;source('Twelve Data · quote','OK',`Cotización ${r.value.datetime||'más reciente disponible'}.`)}else source('Twelve Data · quote','Sin datos','El proveedor no devolvió un precio positivo y utilizable.')}
           if(kind==='profile'){state.profile=r.value;next.profile=r.value;next.profileAt=Date.now();source('Twelve Data · profile','OK','Perfil empresarial/instrumento actualizado.')}
-          if(kind==='history'){const rows=normalizeSeries(r.value);if(rows.length){state.rows=rows;next.rows=rows;next.historyAt=Date.now();source('Twelve Data · time_series','OK',`${rows.length} cierres diarios recibidos.`)}else source('Twelve Data · time_series','Sin datos','La respuesta no incluyó velas utilizables.')}
+          if(kind==='history'){const rows=normalizeSeries(r.value);if(rows.length){state.rows=rows;next.rows=rows;next.historyAt=Date.now();historyFresh=true;source('Twelve Data · time_series','OK',`${rows.length} cierres diarios recibidos.`)}else source('Twelve Data · time_series','Sin datos','La respuesta no incluyó velas utilizables.')}
         }else source(`Twelve Data · ${kind}`,'No disponible',r.reason?.message||String(r.reason||'Error'));
       });
       if(state.rows.length){state.metrics=computeMetrics(state.rows);state.prob=probability(state.rows,state.metrics)}
       await dbPut(next);renderAll();
-      const current=results.some(r=>r.status==='fulfilled');setText('freshChip',current?'Actualizado':'Datos guardados');$('freshChip').className=`chip ${current?'good':'warn'}`;setText('sourceChip',state.rows.length?`${state.rows.length} cierres`:'Sin histórico');
-      if(!current)showMessage('No fue posible actualizar en línea. El análisis permanece con los últimos datos guardados.','warn');
+      const current=jobs.length>0&&quoteFresh&&historyFresh;const partial=jobs.length>0&&!current&&(quoteFresh||historyFresh);const freshness=jobs.length===0?'Caché vigente':current?'Actualizado':partial?'Actualización parcial':'Datos guardados';setText('freshChip',freshness);$('freshChip').className=`chip ${current?'good':'warn'}`;setText('sourceChip',state.rows.length?`${state.rows.length} cierres`:'Sin histórico');
+      if(partial)showMessage('Solo una parte de las fuentes se actualizó. Revisa el desglose de cotización e histórico antes de usar los datos como actuales.','warn');else if(!current&&jobs.length>0)showMessage('No se pudo verificar una cotización y un histórico actualizados. Se conservan los últimos datos guardados.','warn');
+      if(state.rows.length>0&&state.rows.length<90)source('Modelo de probabilidad','Historial insuficiente',`Hay ${state.rows.length} sesiones; se requieren al menos 90 para calcular probabilidades históricas.`);
     }catch(e){source('Twelve Data','Error',e.message);showMessage(`No fue posible completar la actualización: ${e.message}. Se mantienen los datos guardados.`,'warn');renderAll()}
     finally{$('loadingBar').style.display='none';$('refreshBtn').disabled=false}
   }
