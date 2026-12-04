@@ -2770,7 +2770,7 @@ async function addOnlineAsset(index){
   $("onlineStatus").textContent="Verificando cotización y perfil de "+symbol+" antes de agregar...";$("onlineStatus").className="status";
   try{
     const {data:{session},error:sessionError}=await v24Supabase.auth.getSession();if(sessionError||!session?.access_token)throw new Error("La sesión expiró. Inicia sesión de nuevo.");
-    const response=await fetch("https://inversor-facil-mailer.onrender.com/api/catalog-assets",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({symbol})});
+    const response=await fetch("https://inversor-facil-mailer.onrender.com/api/catalog-assets",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({symbol,instrument_type:row.instrument_type||""})});
     const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||("Error "+response.status));
     const r=payload.asset;const asset={symbol:r.symbol,name:r.name,type:r.asset_type==="etf"?"etf":"stock",risk:r.risk||"Medio",price:Number(r.price),country:r.country||"",sector:r.sector||"",dividend:r.dividend||"No determinado",aliases:r.aliases||"",exchange:r.exchange||"",currency:r.currency||"USD",description:r.description||"",custom:true,priceSource:"real",marketDate:r.market_date||"",updatedAt:r.updated_at||new Date().toISOString(),dailyPercent:r.daily_percent==null?null:Number(r.daily_percent),dailyChange:r.daily_change==null?null:Number(r.daily_change)};
     assets.push(asset);populateFilters();save();$("search").value=symbol;$("typeFilter").value="all";await v27LoadSharedCatalog();renderExplore();
