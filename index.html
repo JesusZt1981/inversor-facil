@@ -560,7 +560,7 @@ tr[data-chart-symbol]{transition:background .15s ease,box-shadow .15s ease}tr[da
 /* V30 */
 #v26MenuButton,#v27MenuButtonTop{background:linear-gradient(135deg,#1878b9,#6d55c8)!important;color:#fff!important;border:1px solid rgba(122,207,255,.58)!important;box-shadow:0 7px 22px rgba(36,122,204,.22)!important}
 .v30-user-catalog-info{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;padding:9px 11px;border-radius:11px;background:rgba(25,43,61,.72);border:1px solid #395775;color:#b9c9da;font-size:12px}.v30-user-catalog-info strong{color:#74cfff}
-body.v30-user .v30-admin-only{display:none!important}body.v30-user #tab-settings .card:has(#marketKey),body.v30-user #tab-settings .card:has(#updateFx){display:none!important}body.v30-user [data-help="apikey"],body.v30-user [data-help="onlineSearch"]{display:none!important}body.v30-admin #v30SharedCatalogInfo{display:none}
+body.v30-user .v30-admin-only{display:none!important}body.v30-user #tab-settings .card:has(#marketKey),body.v30-user #tab-settings .card:has(#updateFx){display:none!important}body.v30-user [data-help="apikey"]{display:none!important}body.v30-admin #v30SharedCatalogInfo{display:none}
 #v27AdminButton{background:linear-gradient(135deg,#1878b9,#6d55c8)!important;color:#fff!important;border:1px solid #64bfff!important}#v27UpdatePublish{background:linear-gradient(135deg,#16a47a,#2d82d5)!important;color:white!important}
 #v30DesktopLeft,#v30DesktopRight{display:none}
 @media(min-width:900px){body.v30-wide .app{width:auto!important;max-width:none!important;margin-left:clamp(190px,18vw,255px)!important;margin-right:clamp(210px,20vw,285px)!important;padding-left:12px!important;padding-right:12px!important}#v30DesktopLeft,#v30DesktopRight{display:flex;position:fixed;top:12px;bottom:34px;z-index:28;flex-direction:column;gap:10px;overflow:auto;padding:0 3px 8px;scrollbar-width:thin}#v30DesktopLeft{left:8px;width:clamp(174px,17vw,240px)}#v30DesktopRight{right:8px;width:clamp(194px,19vw,270px)}#v30DesktopLeft header{display:block;margin:0;padding:13px;border-radius:14px;background:linear-gradient(145deg,rgba(15,25,37,.97),rgba(20,20,31,.96));border:1px solid #334c68}#v30DesktopLeft header h1{font-size:clamp(24px,2.4vw,35px);line-height:1.03}#v30DesktopLeft header .badge{margin-top:8px}#v30DesktopLeft .notice{margin:0;font-size:12px;line-height:1.42}#v30DesktopRight .v27-top-strip{position:static!important;display:block!important;margin:0;padding:11px}#v30DesktopRight .v27-top-actions{margin-top:9px;display:grid!important}#v30DesktopRight .v27-top-actions button{width:100%}#v30DesktopRight .grid.grid4{display:grid!important;grid-template-columns:1fr!important;gap:8px!important}#v30DesktopRight .metric{min-height:auto;padding:11px}#v30DesktopRight .metric strong{font-size:22px}}
@@ -1244,7 +1244,7 @@ input,select{background:#161c25!important;border-color:#435268!important;color:#
         <label for="onlineSearch">Nombre o símbolo</label>
         <input id="onlineSearch" placeholder="Ejemplo: Nebius, RKLB, BOTZ">
         <button id="searchOnline" class="primary" style="width:100%;margin-top:9px">Buscar en internet</button>
-        <div id="onlineStatus" class="status">Para buscar en internet necesitas la clave gratuita de Twelve Data. Pulsa ? para ver los pasos.</div>
+        <div id="onlineStatus" class="status">La búsqueda usa el servicio seguro de Inversor Fácil. Inicia sesión; solo el administrador puede agregar activos al catálogo compartido.</div>
       </details>
     </aside>
     <div>
@@ -5348,9 +5348,9 @@ const helpContent={
   },
   onlineSearch:{
     title:"Buscar algo que no está en la lista",
-    body:`<p>Escribe el nombre o símbolo bursátil. El sistema consultará el catálogo de Twelve Data.</p>
-      <div class="help-example"><b>Ejemplos:</b> “Rocket Lab”, “RKLB”, “Nebius” o “NBIS”.</div>
-      <p>Antes de agregar, revisa que el país, la bolsa y el símbolo correspondan a la empresa correcta.</p>`
+    body:`<p>Escribe el nombre o símbolo bursátil. La búsqueda se consulta desde el servidor de Inversor Fácil, por lo que no necesitas guardar una clave de Twelve Data en cada dispositivo.</p>
+      <div class="help-example"><b>Ejemplos:</b> “Anthropic”, “ANT”, “Rocket Lab” o “RKLB”.</div>
+      <p>Antes de agregar, el administrador debe verificar que el país, la bolsa, el símbolo, la cotización y su fecha correspondan al activo correcto. Si no existe una cotización verificable, no se agrega.</p>`
   }
 };
 
