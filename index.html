@@ -1236,7 +1236,7 @@ input,select{background:#161c25!important;border-color:#435268!important;color:#
       </div>
       <div class="status">Consejo: escribe “Waymo” y aparecerá Alphabet, porque Waymo no cotiza por separado.</div>
 
-      <details id="v30OnlineCatalogAdmin" class="v30-admin-only" style="margin-top:12px" open>
+      <details id="v30OnlineCatalogAdmin" style="margin-top:12px" open>
         <summary>¿No aparece en el catálogo? <button class="help-btn" data-help="onlineSearch" type="button">?</button></summary>
         <p class="muted" style="font-size:13px">
           Búscala en internet mediante Twelve Data y agrégala al catálogo con un clic.
@@ -2631,8 +2631,9 @@ function renderExplore(){
       });
     },0);
   }else if(q && list.length===0){
-    hint.innerHTML=`No está en el catálogo local. Usa <b>“¿No aparece en el catálogo?”</b> para buscarlo en internet.`;
+    hint.innerHTML=`No está en el catálogo local. <button id="searchOnlineFromMain" class="primary small" type="button">Buscar “${esc(q)}” en internet</button>`;
     hint.classList.remove("hidden");
+    setTimeout(()=>$("searchOnlineFromMain")?.addEventListener("click",()=>searchAssetsOnline(q)),0);
   }else{
     hint.classList.add("hidden");
     hint.innerHTML="";
@@ -2739,143 +2740,45 @@ function esc(value){
     .replaceAll('"',"&quot;");
 }
 
-async function searchAssetsOnline(){
-  const query=$("onlineSearch").value.trim();
-  const key=$("marketKey").value.trim();
-
-  if(!query){
-    $("onlineStatus").textContent="Escribe el nombre o símbolo que quieres buscar.";
-    $("onlineStatus").className="status error";
-    return;
-  }
-  if(!key){
-    $("onlineStatus").textContent="Primero pega tu clave de Twelve Data en Configuración → Precios de mercado.";
-    $("onlineStatus").className="status error";
-    showTab("settings");
-    return;
-  }
-
-  $("onlineStatus").textContent=`Buscando “${query}”...`;
-  $("onlineStatus").className="status";
-
+async function searchAssetsOnline(searchQuery){
+  const query=String(searchQuery||$("onlineSearch").value||"").trim();
+  if(!query){$("onlineStatus").textContent="Escribe el nombre o símbolo que quieres buscar.";$("onlineStatus").className="status error";return;}
+  $("onlineSearch").value=query;$("onlineStatus").textContent="Buscando “"+query+"” en el catálogo del proveedor...";$("onlineStatus").className="status";
+  $("onlineResultsSection").classList.remove("hidden");$("onlineResults").innerHTML='<div class="empty">Consultando el proveedor de mercado…</div>';
   try{
-    const url=`https://api.twelvedata.com/symbol_search?symbol=${encodeURIComponent(query)}&outputsize=20&apikey=${encodeURIComponent(key)}`;
-    const response=await fetch(url);
-    const payload=await response.json();
-    const rows=Array.isArray(payload.data)?payload.data:[];
-
-    if(!response.ok || !rows.length){
-      throw new Error(payload.message||"No se encontraron coincidencias.");
-    }
-
-    $("onlineResultsSection").classList.remove("hidden");
+    const {data:{session},error:sessionError}=await v24Supabase.auth.getSession();if(sessionError||!session?.access_token)throw new Error("Inicia sesión para buscar activos en internet.");
+    const response=await fetch("https://inversor-facil-mailer.onrender.com/api/market-search?q="+encodeURIComponent(query),{headers:{Authorization:"Bearer "+session.access_token}});
+    const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||("Error "+response.status));
+    const rows=Array.isArray(payload.results)?payload.results:[];
+    if(!rows.length){$("onlineResults").innerHTML='<div class="empty">El proveedor no devolvió coincidencias. Prueba con el ticker o nombre legal.</div>';$("onlineStatus").textContent="Búsqueda completada: 0 coincidencias.";$("onlineStatus").className="status";return;}
+    window.__onlineSearchRows=rows;const admin=typeof v27IsAdmin==="function"&&v27IsAdmin();
     $("onlineResults").innerHTML=rows.map((row,index)=>{
-      const symbol=esc(row.symbol);
-      const name=esc(row.instrument_name||row.name||row.symbol);
-      const instrument=esc(row.instrument_type||"Acción");
-      const exchange=esc(row.exchange||"Mercado no indicado");
-      const country=esc(row.country||"Sin país");
-      const currency=esc(row.currency||"");
-      const exists=assets.some(a=>a.symbol===row.symbol);
-
-      return `<div class="asset-card">
-        <h3>${name}</h3>
-        <div class="asset-meta">${symbol} · ${instrument}</div>
-        <div class="asset-stats">
-          <div class="asset-stat">Bolsa<br><b>${exchange}</b></div>
-          <div class="asset-stat">País<br><b>${country}</b></div>
-          <div class="asset-stat">Moneda<br><b>${currency||"—"}</b></div>
-          <div class="asset-stat">Estado<br><b>${exists?"Ya está agregado":"Disponible"}</b></div>
-        </div>
-        <button class="${exists?"secondary":"primary"} small addOnlineAsset"
-          data-index="${index}" ${exists?"disabled":""} style="margin-top:10px;width:100%">
-          ${exists?"Ya está en el catálogo":"Agregar al catálogo"}
-        </button>
-      </div>`;
+      const symbol=esc(row.symbol),name=esc(row.instrument_name||row.name||row.symbol),instrument=esc(row.instrument_type||"Acción"),exchange=esc(row.exchange||"Mercado no indicado"),country=esc(row.country||"Sin país"),currency=esc(row.currency||"");
+      const exists=assets.some(a=>String(a.symbol).toUpperCase()===String(row.symbol).toUpperCase()),canAdd=admin&&!exists;
+      return '<div class="asset-card"><h3>'+name+'</h3><div class="asset-meta">'+symbol+' · '+instrument+'</div><div class="asset-stats"><div class="asset-stat">Bolsa<br><b>'+exchange+'</b></div><div class="asset-stat">País<br><b>'+country+'</b></div><div class="asset-stat">Moneda<br><b>'+(currency||"—")+'</b></div><div class="asset-stat">Estado<br><b>'+(exists?"Ya está agregado":admin?"Disponible":"Consulta disponible")+'</b></div></div><button class="'+(canAdd?"primary":"secondary")+' small addOnlineAsset" data-index="'+index+'" '+(canAdd?"":"disabled")+' style="margin-top:10px;width:100%">'+(exists?"Ya está en el catálogo":admin?"Verificar precio y agregar":"Solo administrador puede agregar")+'</button></div>';
     }).join("");
-
-    window.__onlineSearchRows=rows;
-    document.querySelectorAll(".addOnlineAsset:not([disabled])").forEach(button=>{
-      button.addEventListener("click",()=>addOnlineAsset(Number(button.dataset.index)));
-    });
-
-    $("onlineStatus").textContent=`Se encontraron ${rows.length} coincidencias. Revisa bolsa, país y símbolo antes de agregar.`;
-    $("onlineStatus").className="status ok";
-  }catch(error){
-    $("onlineResultsSection").classList.remove("hidden");
-    $("onlineResults").innerHTML='<div class="empty">No se encontraron resultados o la API rechazó la consulta.</div>';
-    $("onlineStatus").textContent=`No fue posible buscar: ${error.message}`;
-    $("onlineStatus").className="status error";
-  }
+    document.querySelectorAll(".addOnlineAsset:not([disabled])").forEach(button=>button.addEventListener("click",()=>addOnlineAsset(Number(button.dataset.index))));
+    $("onlineStatus").textContent="Se encontraron "+rows.length+" coincidencias. Revisa símbolo, bolsa y país antes de agregar.";$("onlineStatus").className="status ok";
+  }catch(error){$("onlineResults").innerHTML='<div class="empty">No fue posible completar la búsqueda.</div>';$("onlineStatus").textContent="No fue posible buscar: "+error.message;$("onlineStatus").className="status error";}
 }
 
 async function addOnlineAsset(index){
-  const row=window.__onlineSearchRows?.[index];
-  const key=$("marketKey").value.trim();
-  if(!row || !key) return;
-
-  const symbol=row.symbol;
-  if(assets.some(a=>a.symbol===symbol)){
-    alert("Ese activo ya está en el catálogo.");
-    return;
-  }
-
-  $("onlineStatus").textContent=`Descargando información de ${symbol}...`;
-  $("onlineStatus").className="status";
-
-  let profile={};
-  let price=0;
-
+  const row=window.__onlineSearchRows?.[index];if(!row)return;
+  if(typeof v27IsAdmin!=="function"||!v27IsAdmin()){$("onlineStatus").textContent="Solo el administrador puede agregar activos al catálogo compartido.";$("onlineStatus").className="status error";return;}
+  const symbol=String(row.symbol||"").trim().toUpperCase();if(!symbol)return;
+  if(assets.some(a=>String(a.symbol).toUpperCase()===symbol)){alert("Ese activo ya está en el catálogo.");return;}
+  $("onlineStatus").textContent="Verificando cotización y perfil de "+symbol+" antes de agregar...";$("onlineStatus").className="status";
   try{
-    const [profileResponse,priceResponse]=await Promise.all([
-      fetch(`https://api.twelvedata.com/profile?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(key)}`),
-      fetch(`https://api.twelvedata.com/price?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(key)}`)
-    ]);
-    const profileData=await profileResponse.json();
-    const priceData=await priceResponse.json();
-    if(profileResponse.ok && !profileData.code) profile=profileData;
-    const parsedPrice=Number(priceData.price);
-    if(priceResponse.ok && Number.isFinite(parsedPrice)) price=parsedPrice;
-  }catch{
-    // La búsqueda básica sigue permitiendo agregarlo aunque el perfil no esté disponible.
-  }
-
-  const asset={
-    symbol,
-    name:profile.name||row.instrument_name||symbol,
-    type:normalizeOnlineType(row.instrument_type),
-    risk:"Medio",
-    price:price||1,
-    country:profile.country||row.country||"Sin clasificar",
-    sector:profile.sector||profile.industry||row.instrument_type||"Sin clasificar",
-    dividend:"No determinado",
-    aliases:`${row.instrument_name||""} ${profile.name||""} ${profile.industry||""} ${profile.sector||""}`,
-    exchange:row.exchange||profile.exchange||"",
-    currency:row.currency||profile.currency||"USD",
-    description:profile.description||"",
-    ceo:profile.CEO||profile.ceo||"",
-    custom:true,
-    priceSource:price>0?"real":"demo",
-    updatedAt:price>0?new Date().toLocaleString("es-MX"):""
-  };
-
-  assets.push(asset);
-  populateFilters();
-  save();
-  $("search").value=asset.symbol;
-  $("typeFilter").value=asset.type;
-  renderExplore();
-
-  $("onlineStatus").textContent=`${asset.name} (${asset.symbol}) fue agregado al catálogo.`;
-  $("onlineStatus").className="status ok";
-  $("onlineResultsSection").classList.add("hidden");
-  window.scrollTo({top:0,behavior:"smooth"});
+    const {data:{session},error:sessionError}=await v24Supabase.auth.getSession();if(sessionError||!session?.access_token)throw new Error("La sesión expiró. Inicia sesión de nuevo.");
+    const response=await fetch("https://inversor-facil-mailer.onrender.com/api/catalog-assets",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({symbol,instrument_type:row.instrument_type||""})});
+    const payload=await response.json();if(!response.ok||!payload.ok)throw new Error(payload.error||("Error "+response.status));
+    const r=payload.asset;const asset={symbol:r.symbol,name:r.name,type:r.asset_type==="etf"?"etf":"stock",risk:r.risk||"Medio",price:Number(r.price),country:r.country||"",sector:r.sector||"",dividend:r.dividend||"No determinado",aliases:r.aliases||"",exchange:r.exchange||"",currency:r.currency||"USD",description:r.description||"",custom:true,priceSource:"real",marketDate:r.market_date||"",updatedAt:r.updated_at||new Date().toISOString(),dailyPercent:r.daily_percent==null?null:Number(r.daily_percent),dailyChange:r.daily_change==null?null:Number(r.daily_change)};
+    assets.push(asset);populateFilters();save();$("search").value=symbol;$("typeFilter").value="all";await v27LoadSharedCatalog();renderExplore();
+    $("onlineStatus").textContent=asset.name+" ("+symbol+") fue verificado y publicado en el catálogo compartido con cotización de "+asset.marketDate+".";$("onlineStatus").className="status ok";$("onlineResultsSection").classList.add("hidden");
+  }catch(error){$("onlineStatus").textContent="No se agregó "+symbol+": "+error.message+". No se guardó ningún precio de reemplazo.";$("onlineStatus").className="status error";}
 }
-$("searchOnline").addEventListener("click",searchAssetsOnline);
-$("onlineSearch").addEventListener("keydown",event=>{
-  if(event.key==="Enter") searchAssetsOnline();
-});
-
+$("searchOnline").addEventListener("click",()=>searchAssetsOnline());$("onlineSearch").addEventListener("keydown",event=>{if(event.key==="Enter")searchAssetsOnline();});
+$("search").addEventListener("keydown",event=>{if(event.key==="Enter"&&$("search").value.trim().length>=2&&filteredAssets().length===0)searchAssetsOnline($("search").value.trim());});
 function addCompare(symbol){
   if(state.compare.includes(symbol))return;
   if(state.compare.length>=4)return alert("Puedes comparar máximo cuatro activos.");
@@ -6422,14 +6325,15 @@ async function v27LoadSharedCatalog(){
   for(const r of data){
     if(String(r.symbol||"").startsWith("T5SYS")) continue;
     const a=bySymbol.get(r.symbol);
-    const obj={symbol:r.symbol,name:r.name,type:r.asset_type,risk:r.risk||"Medio",price:Number(r.price),country:r.country||"",sector:r.sector||"",dividend:r.dividend||"No determinado",aliases:r.aliases||"",currency:r.currency||"USD",exchange:r.exchange||"",priceSource:"real",updatedAt:r.updated_at,dailyPercent:Number(r.daily_percent),dailyChange:Number(r.daily_change),fractional_note:r.fractional_note||"Depende del broker"};
+    const hasVerifiedQuote=Number.isFinite(Number(r.price))&&Number(r.price)>0&&!!r.market_date;
+    const obj={symbol:r.symbol,name:r.name,type:r.asset_type,risk:r.risk||"Medio",price:Number(r.price),country:r.country||"",sector:r.sector||"",dividend:r.dividend||"No determinado",aliases:r.aliases||"",currency:r.currency||"USD",exchange:r.exchange||"",priceSource:hasVerifiedQuote?"real":"demo",marketDate:r.market_date||"",updatedAt:r.updated_at||"",dailyPercent:r.daily_percent==null?null:Number(r.daily_percent),dailyChange:r.daily_change==null?null:Number(r.daily_change),fractional_note:r.fractional_note||"Depende del broker"};
     if(a)Object.assign(a,obj);else assets.push(obj);
   }
   try{if(typeof window.v51RenderVisible==="function")window.v51RenderVisible("catalog");else{renderExplore();render();}}catch(e){}
 }
 async function v27PublishCatalog(){
   if(!v27IsAdmin())throw new Error("Solo el administrador puede publicar el catálogo.");
-  const rows=assets.map(a=>({symbol:a.symbol,name:a.name,asset_type:a.type||"stock",risk:a.risk||null,price:Number(a.price)||null,currency:a.currency||"USD",exchange:a.exchange||null,country:a.country||null,sector:a.sector||null,dividend:a.dividend||"No determinado",aliases:a.aliases||null,daily_percent:Number.isFinite(Number(a.dailyPercent))?Number(a.dailyPercent):null,daily_change:Number.isFinite(Number(a.dailyChange))?Number(a.dailyChange):null,market_date:a.marketDate||null,fractional_note:"Depende de disponibilidad del broker",updated_at:new Date().toISOString()}));
+  const rows=assets.map(a=>({symbol:a.symbol,name:a.name,asset_type:a.type||"stock",risk:a.risk||null,price:Number(a.price)||null,currency:a.currency||"USD",exchange:a.exchange||null,country:a.country||null,sector:a.sector||null,dividend:a.dividend||"No determinado",aliases:a.aliases||null,daily_percent:Number.isFinite(Number(a.dailyPercent))?Number(a.dailyPercent):null,daily_change:Number.isFinite(Number(a.dailyChange))?Number(a.dailyChange):null,market_date:a.priceSource==="real"?(a.marketDate||null):null,fractional_note:"Depende de disponibilidad del broker",updated_at:new Date().toISOString()}));
   const {error}=await v24Supabase.from("shared_catalog").upsert(rows,{onConflict:"symbol"});
   if(error)throw error;
   await v27RefreshAdminStats();
